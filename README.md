@@ -65,7 +65,11 @@ Only the files the library needs are copied into your project, and the zip is le
 
 Run the same command again, and the code is replaced. osal is updated only when mlx90614 needs a newer one, and your setting in `osal_config.h` is kept.
 
-By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit from this repository's history to the same command.
+By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit:
+
+```bash
+libnima nimaltd/mlx90614 --ref 34ae196
+```
 
 ### Or copy the files in by hand
 
