@@ -22,6 +22,7 @@
 */
 
 #include "mlx90614.h"
+#include <stddef.h>
 #include <stdbool.h>
 #include "osal.h"
 
