@@ -127,8 +127,8 @@ int main(void)
     {
         if (mlx90614_read(&thermo) == MLX90614_ERR_NONE)
         {
-            show(thermo.object);         /* 3661 is 36.61 degrees Celsius */
-            show(thermo.ambient);        /* the sensor's own */
+            show(thermo.data.object);         /* 3661 is 36.61 degrees Celsius */
+            show(thermo.data.ambient);        /* the sensor's own */
         }
 
         HAL_Delay(100);
@@ -143,7 +143,7 @@ Every call returns `MLX90614_ERR_NONE` when it worked, which is 0. So check for 
 The temperatures are in hundredths of a degree. To print one without floating point:
 
 ```c
-long t = thermo.object;
+long t = thermo.data.object;
 
 printf("%s%ld.%02ld C\n", (t < 0) ? "-" : "", labs(t) / 100, labs(t) % 100);
 ```
@@ -228,7 +228,7 @@ Start the RTOS first. With one set, call every function from a thread, `mlx90614
 | Function | What it does |
 |---|---|
 | `mlx90614_err_t mlx90614_init(mlx90614_t *handle, I2C_HandleTypeDef *hi2c, uint8_t address)` | Set up one chip, and check that it answers |
-| `mlx90614_err_t mlx90614_read(mlx90614_t *handle)` | Read the temperatures into `ambient` and `object` |
+| `mlx90614_err_t mlx90614_read(mlx90614_t *handle)` | Read the temperatures into `data` |
 | `mlx90614_err_t mlx90614_read_dual(mlx90614_t *handle)` | The same with `object2`, for the types that have one |
 | `mlx90614_err_t mlx90614_set_emissivity(mlx90614_t *handle, uint16_t emissivity)` | Set the object's emissivity in thousandths, 100 to 1000 |
 | `mlx90614_err_t mlx90614_set_address(mlx90614_t *handle, uint8_t address)` | Give the chip another address, from its next power up. Takes about 25 ms |
@@ -237,9 +237,9 @@ What a `mlx90614_t` holds for you to read:
 
 | Member | Is |
 |---|---|
-| `object` | What the sensor looks at, in hundredths of a degree Celsius, from the last read that worked, 0 before |
-| `ambient` | The sensor's own temperature, in the same |
-| `object2` | The second object, from `mlx90614_read_dual()` |
+| `data.object` | What the sensor looks at, in hundredths of a degree Celsius, from the last read that worked, 0 before |
+| `data.ambient` | The sensor's own temperature, in the same |
+| `data.object2` | The second object, from `mlx90614_read_dual()` |
 
 | Error | Means |
 |---|---|
@@ -289,11 +289,11 @@ Version 1 is kept as the release [v1.0.0](https://github.com/nimaltd/mlx90614/re
 |---|---|
 | `mlx90614.h`, `mlx90614.c`, `mlx90614Config.h` at the top | `src/mlx90614.h`, `src/mlx90614.c`, and no configuration |
 | `mlx90614_init()`, with `_MLX90614_I2C` and `_MLX90614_I2C_ADDRESS` | `mlx90614_init(&thermo, &hi2c1, MLX90614_ADDRESS_DEFAULT)` |
-| `mlx90614_getAmbient(&t)` and `mlx90614_getObject1(&t)`, a `float` each | `mlx90614_read(&thermo)`, then `thermo.ambient` and `thermo.object` in hundredths |
-| `mlx90614_getObject2(&t)` | `mlx90614_read_dual(&thermo)`, then `thermo.object2` |
+| `mlx90614_getAmbient(&t)` and `mlx90614_getObject1(&t)`, a `float` each | `mlx90614_read(&thermo)`, then `thermo.data.ambient` and `thermo.data.object` in hundredths |
+| `mlx90614_getObject2(&t)` | `mlx90614_read_dual(&thermo)`, then `thermo.data.object2` |
 | `mlx90614_setUnit()` | Celsius. `object * 9 / 5 + 3200` for Fahrenheit, `object + 27315` for Kelvin |
 | `mlx90614_setEmissivity(0.95f)`, into the chip | `mlx90614_set_emissivity(&thermo, 950)`, in your program |
-| `mlx90614_getEmissivity()` | `thermo.chip_emissivity`, 65535 for 1 |
+| `mlx90614_getEmissivity()` | `thermo.data.chip_emissivity`, 65535 for 1 |
 | `mlx90614_setMax()`, `setMin()`, `getMax()`, `getMin()` | Gone. They are the ends of the chip's PWM output and do nothing on the I2C |
 | `mlx90614_readID()` | Gone |
 | `_MLX90614_FREERTOS` | `OSAL_RTOS` in `osal_config.h` |

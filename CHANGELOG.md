@@ -20,6 +20,8 @@ its new one, under "Coming from version 1".
   the factory's calibration.
 - Waits go through [osal](https://github.com/nimaltd/osal), for bare metal, FreeRTOS
   and ThreadX.
+- **What the handle holds is in groups**: the last reading in `data`, so
+  `thermo.data.object`, and what the library keeps for itself in `priv`.
 - The licence is Apache 2.0.
 
 ### Added

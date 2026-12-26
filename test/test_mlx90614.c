@@ -381,10 +381,10 @@ static double object_of(uint16_t ambient, uint16_t raw, double chip_e, double e)
  */
 static void check_same(const mlx90614_t *before)
 {
-    TEST_ASSERT_EQUAL_INT32(before->ambient, chip.ambient);
-    TEST_ASSERT_EQUAL_INT32(before->object, chip.object);
-    TEST_ASSERT_EQUAL_INT32(before->object2, chip.object2);
-    TEST_ASSERT_EQUAL_PTR(&i2c, chip.hi2c);
+    TEST_ASSERT_EQUAL_INT32(before->data.ambient, chip.data.ambient);
+    TEST_ASSERT_EQUAL_INT32(before->data.object, chip.data.object);
+    TEST_ASSERT_EQUAL_INT32(before->data.object2, chip.data.object2);
+    TEST_ASSERT_EQUAL_PTR(&i2c, chip.priv.hi2c);
 }
 
 /*****************************************************************************************************/
@@ -441,7 +441,7 @@ static void test_the_check_byte(void)
     ram[RAM_OBJECT] = 0x3AD2U;
     begin();
     good(mlx90614_read(&chip));
-    TEST_ASSERT_EQUAL_INT32(2801, chip.object);
+    TEST_ASSERT_EQUAL_INT32(2801, chip.data.object);
 }
 
 static void test_init(void)
@@ -449,12 +449,12 @@ static void test_init(void)
     /* Whatever was in the handle before. */
     memset(&chip, 0xFF, sizeof(chip));
     good(mlx90614_init(&chip, &i2c, MLX90614_ADDRESS_DEFAULT));
-    TEST_ASSERT_EQUAL_PTR(&i2c, chip.hi2c);
-    TEST_ASSERT_EQUAL_HEX8(0xB4, chip.address);
-    TEST_ASSERT_EQUAL_HEX16(0xFFFFU, chip.chip_emissivity);
-    TEST_ASSERT_EQUAL_INT32(0, chip.ambient);
-    TEST_ASSERT_EQUAL_INT32(0, chip.object);
-    TEST_ASSERT_EQUAL_INT32(0, chip.object2);
+    TEST_ASSERT_EQUAL_PTR(&i2c, chip.priv.hi2c);
+    TEST_ASSERT_EQUAL_HEX8(0xB4, chip.priv.address);
+    TEST_ASSERT_EQUAL_HEX16(0xFFFFU, chip.data.chip_emissivity);
+    TEST_ASSERT_EQUAL_INT32(0, chip.data.ambient);
+    TEST_ASSERT_EQUAL_INT32(0, chip.data.object);
+    TEST_ASSERT_EQUAL_INT32(0, chip.data.object2);
     TEST_ASSERT_EQUAL_UINT32(0U, pauses);
 
     TEST_ASSERT_EQUAL_UINT32(0U, writes);
@@ -485,25 +485,25 @@ static void test_init_that_fails(void)
     {
         memset(&chip, 0xFF, sizeof(chip));
         TEST_ASSERT_EQUAL(MLX90614_ERR_INVALID, mlx90614_init(&chip, &i2c, wrong[i]));
-        TEST_ASSERT_NULL(chip.hi2c);
+        TEST_ASSERT_NULL(chip.priv.hi2c);
     }
 
     TEST_ASSERT_EQUAL_UINT32(0U, transfers);
 
     /* Nobody there. */
     TEST_ASSERT_EQUAL(MLX90614_ERR_I2C, mlx90614_init(&chip, &i2c, 0xB6U));
-    TEST_ASSERT_NULL(chip.hi2c);
+    TEST_ASSERT_NULL(chip.priv.hi2c);
 
     memset(&chip, 0, sizeof(chip));
     transfers = 0U;
     refuse_at = 1U;
     TEST_ASSERT_EQUAL(MLX90614_ERR_I2C, mlx90614_init(&chip, &i2c, MLX90614_ADDRESS_DEFAULT));
-    TEST_ASSERT_NULL(chip.hi2c);
+    TEST_ASSERT_NULL(chip.priv.hi2c);
     refuse_at = NEVER;
     transfers = 0U;
     flip_at   = 1U;
     TEST_ASSERT_EQUAL(MLX90614_ERR_CRC, mlx90614_init(&chip, &i2c, MLX90614_ADDRESS_DEFAULT));
-    TEST_ASSERT_NULL(chip.hi2c);
+    TEST_ASSERT_NULL(chip.priv.hi2c);
     flip_at = NEVER;
 
     /* An emissivity of 0 is a cell somebody erased. */
@@ -531,13 +531,13 @@ static void test_every_temperature(void)
         ram[RAM_OBJECT]  = (uint16_t)raw;
         ram[RAM_AMBIENT] = (uint16_t)(0x7FFFU + 0x27ADU - raw);
         good(mlx90614_read(&chip));
-        TEST_ASSERT_EQUAL_INT32(((int32_t)raw * 2) - 27315, chip.object);
-        TEST_ASSERT_EQUAL_INT32(((0x7FFF + 0x27AD - (int32_t)raw) * 2) - 27315, chip.ambient);
+        TEST_ASSERT_EQUAL_INT32(((int32_t)raw * 2) - 27315, chip.data.object);
+        TEST_ASSERT_EQUAL_INT32(((0x7FFF + 0x27AD - (int32_t)raw) * 2) - 27315, chip.data.ambient);
     }
 
-    TEST_ASSERT_EQUAL_INT32(38219, chip.object);
-    TEST_ASSERT_EQUAL_INT32(-7001, chip.ambient);
-    TEST_ASSERT_EQUAL_INT32(0, chip.object2);
+    TEST_ASSERT_EQUAL_INT32(38219, chip.data.object);
+    TEST_ASSERT_EQUAL_INT32(-7001, chip.data.ambient);
+    TEST_ASSERT_EQUAL_INT32(0, chip.data.object2);
     TEST_ASSERT_EQUAL_UINT32(0U, pauses);
 
     /* Two words, and no more. */
@@ -555,17 +555,17 @@ static void test_two_objects(void)
     ram[RAM_OBJECT]  = 15488U;
     ram[RAM_OBJECT2] = 13041U;
     good(mlx90614_read_dual(&chip));
-    TEST_ASSERT_EQUAL_INT32(2101, chip.ambient);
-    TEST_ASSERT_EQUAL_INT32(3661, chip.object);
-    TEST_ASSERT_EQUAL_INT32(-1233, chip.object2);
+    TEST_ASSERT_EQUAL_INT32(2101, chip.data.ambient);
+    TEST_ASSERT_EQUAL_INT32(3661, chip.data.object);
+    TEST_ASSERT_EQUAL_INT32(-1233, chip.data.object2);
     TEST_ASSERT_EQUAL_UINT32(3U, transfers);
 
     /* A chip with one may have anything there, and the plain read does not look. */
     ram[RAM_OBJECT]  = 15489U;
     ram[RAM_OBJECT2] = 0x8000U;
     good(mlx90614_read(&chip));
-    TEST_ASSERT_EQUAL_INT32(3663, chip.object);
-    TEST_ASSERT_EQUAL_INT32(-1233, chip.object2);
+    TEST_ASSERT_EQUAL_INT32(3663, chip.data.object);
+    TEST_ASSERT_EQUAL_INT32(-1233, chip.data.object2);
 }
 
 static void test_a_read_that_fails(void)
@@ -611,9 +611,9 @@ static void test_a_read_that_fails(void)
     }
 
     good(mlx90614_read_dual(&chip));
-    TEST_ASSERT_EQUAL_INT32(5001, chip.ambient);
-    TEST_ASSERT_EQUAL_INT32(6001, chip.object);
-    TEST_ASSERT_EQUAL_INT32(7001, chip.object2);
+    TEST_ASSERT_EQUAL_INT32(5001, chip.data.ambient);
+    TEST_ASSERT_EQUAL_INT32(6001, chip.data.object);
+    TEST_ASSERT_EQUAL_INT32(7001, chip.data.object2);
 }
 
 static void test_emissivity(void)
@@ -626,16 +626,16 @@ static void test_emissivity(void)
     ram[RAM_AMBIENT] = raw_of(20.0);
     ram[RAM_OBJECT]  = raw_of(seen);
     good(mlx90614_read(&chip));
-    TEST_ASSERT_INT32_WITHIN(150, 4130, chip.object);
+    TEST_ASSERT_INT32_WITHIN(150, 4130, chip.data.object);
     good(mlx90614_set_emissivity(&chip, 300U));
     good(mlx90614_read(&chip));
-    TEST_ASSERT_INT32_WITHIN(4, 8000, chip.object);
-    TEST_ASSERT_INT32_WITHIN(1, 2000, chip.ambient);
+    TEST_ASSERT_INT32_WITHIN(4, 8000, chip.data.object);
+    TEST_ASSERT_INT32_WITHIN(1, 2000, chip.data.ambient);
 
     /* Back to the chip's own. */
     good(mlx90614_set_emissivity(&chip, 1000U));
     good(mlx90614_read(&chip));
-    TEST_ASSERT_EQUAL_INT32((raw_of(seen) * 2) - 27315, chip.object);
+    TEST_ASSERT_EQUAL_INT32((raw_of(seen) * 2) - 27315, chip.data.object);
 
     /* Out of range, and the one before stays. */
     good(mlx90614_set_emissivity(&chip, 300U));
@@ -643,7 +643,7 @@ static void test_emissivity(void)
     TEST_ASSERT_EQUAL(MLX90614_ERR_INVALID, mlx90614_set_emissivity(&chip, 99U));
     TEST_ASSERT_EQUAL(MLX90614_ERR_INVALID, mlx90614_set_emissivity(&chip, 1001U));
     good(mlx90614_read(&chip));
-    TEST_ASSERT_INT32_WITHIN(4, 8000, chip.object);
+    TEST_ASSERT_INT32_WITHIN(4, 8000, chip.data.object);
     good(mlx90614_set_emissivity(&chip, 100U));
     TEST_ASSERT_EQUAL_UINT32(0U, writes);
 }
@@ -661,8 +661,8 @@ static void test_emissivity_everywhere(void)
         ram[RAM_OBJECT]  = 20000U;
         ram[RAM_OBJECT2] = 11000U;
         good(mlx90614_read_dual(&chip));
-        TEST_ASSERT_EQUAL_INT32(12685, chip.object);
-        TEST_ASSERT_EQUAL_INT32(-5315, chip.object2);
+        TEST_ASSERT_EQUAL_INT32(12685, chip.data.object);
+        TEST_ASSERT_EQUAL_INT32(-5315, chip.data.object2);
 
         for (uint32_t e = 100U; e <= 1000U; e += 7U)
         {
@@ -696,8 +696,9 @@ static void test_emissivity_everywhere(void)
                         double most = (c == 0U) ? 1.3 : 2.0;
 
                         good(err);
-                        TEST_ASSERT_TRUE(fabs(chip.object - want) < ((want > -7001.0) ? most : 15.0));
-                        TEST_ASSERT_TRUE(fabs(chip.object2 - want2) < most);
+                        TEST_ASSERT_TRUE(fabs(chip.data.object - want) <
+                                         ((want > -7001.0) ? most : 15.0));
+                        TEST_ASSERT_TRUE(fabs(chip.data.object2 - want2) < most);
                     }
                     else
                     {

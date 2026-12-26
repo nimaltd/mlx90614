@@ -68,18 +68,38 @@ typedef enum
 
 /*****************************************************************************************************/
 /**
+ * @brief What the last read brought.
+ */
+typedef struct
+{
+    int32_t  ambient;         /**< The chip's own temperature. Hundredths of a degree
+                                   Celsius, as the two below: 2437 is 24.37.          */
+    int32_t  object;          /**< What it looks at.                                  */
+    int32_t  object2;         /**< The second one, from mlx90614_read_dual().         */
+    uint16_t chip_emissivity; /**< The emissivity the chip works with, 65535 for 1.   */
+
+} mlx90614_data_t;
+
+/*****************************************************************************************************/
+/**
+ * @brief What the library keeps for itself. Not yours to read or to change.
+ */
+typedef struct
+{
+    I2C_HandleTypeDef *hi2c;   /**< The I2C, NULL until mlx90614_init() works. */
+    uint8_t           address; /**< The chip's address, as the HAL takes it.   */
+    uint32_t          gain;    /**< That one over yours, 65536 for the same.   */
+
+} mlx90614_priv_t;
+
+/*****************************************************************************************************/
+/**
  * @brief One chip. Declare one per chip and hand it to mlx90614_init().
  */
 typedef struct
 {
-    I2C_HandleTypeDef *hi2c;           /**< The I2C, NULL until mlx90614_init() works.            */
-    uint8_t           address;         /**< The chip's address, as the HAL takes it.              */
-    uint16_t          chip_emissivity; /**< The emissivity the chip works with, 65535 for 1.      */
-    uint32_t          gain;            /**< That one over yours, 65536 for the same.              */
-    int32_t           ambient;         /**< The chip's own temperature. Hundredths of a degree
-                                            Celsius, as the two below: 2437 is 24.37.             */
-    int32_t           object;          /**< What it looks at.                                     */
-    int32_t           object2;         /**< The second one, from mlx90614_read_dual().            */
+    mlx90614_data_t data; /**< What the last read brought, for you to read. */
+    mlx90614_priv_t priv; /**< The library's own.                           */
 
 } mlx90614_t;
 

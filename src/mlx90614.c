@@ -112,7 +112,7 @@ mlx90614_err_t mlx90614_init(mlx90614_t *handle, I2C_HandleTypeDef *hi2c, uint8_
     assert_param(hi2c != NULL);
 
     /* Not set up until it has worked. */
-    handle->hi2c = NULL;
+    handle->priv.hi2c = NULL;
 
     /* Runs once. A check that fails breaks out to the one return at the end. */
     do
@@ -122,11 +122,11 @@ mlx90614_err_t mlx90614_init(mlx90614_t *handle, I2C_HandleTypeDef *hi2c, uint8_
             break;
         }
 
-        handle->address = address;
-        handle->gain    = MLX90614_GAIN_ONE;
-        handle->ambient = 0;
-        handle->object  = 0;
-        handle->object2 = 0;
+        handle->priv.address = address;
+        handle->priv.gain    = MLX90614_GAIN_ONE;
+        handle->data.ambient = 0;
+        handle->data.object  = 0;
+        handle->data.object2 = 0;
 
         /* The chip has its power from when the MCU has, or from before. */
         while (HAL_GetTick() <= MLX90614_START_MS)
@@ -134,16 +134,16 @@ mlx90614_err_t mlx90614_init(mlx90614_t *handle, I2C_HandleTypeDef *hi2c, uint8_
             osal_pause();
         }
 
-        handle->hi2c = hi2c;
+        handle->priv.hi2c = hi2c;
 
-        err = mlx90614_get(handle, MLX90614_EEPROM_EMISSIVITY, &handle->chip_emissivity);
+        err = mlx90614_get(handle, MLX90614_EEPROM_EMISSIVITY, &handle->data.chip_emissivity);
         if (err != MLX90614_ERR_NONE)
         {
             break;
         }
 
         /* Erased, and never written again. What the chip works out means nothing then. */
-        if (handle->chip_emissivity == 0U)
+        if (handle->data.chip_emissivity == 0U)
         {
             err = MLX90614_ERR_EEPROM;
         }
@@ -152,7 +152,7 @@ mlx90614_err_t mlx90614_init(mlx90614_t *handle, I2C_HandleTypeDef *hi2c, uint8_
 
     if (err != MLX90614_ERR_NONE)
     {
-        handle->hi2c = NULL;
+        handle->priv.hi2c = NULL;
     }
 
     return err;
@@ -203,15 +203,15 @@ mlx90614_err_t mlx90614_set_emissivity(mlx90614_t *handle, uint16_t emissivity)
 
     assert_param(handle != NULL);
 
-    if ((handle->hi2c != NULL) && (emissivity >= MLX90614_EMISSIVITY_MIN) &&
+    if ((handle->priv.hi2c != NULL) && (emissivity >= MLX90614_EMISSIVITY_MIN) &&
         (emissivity <= MLX90614_EMISSIVITY_MAX))
     {
         /* The chip's 1 is 65535, and the gain's is 65536. */
-        gain = ((handle->chip_emissivity * 1000U) + (emissivity / 2U)) / emissivity;
+        gain = ((handle->data.chip_emissivity * 1000U) + (emissivity / 2U)) / emissivity;
         gain = gain + ((gain + 0x8000U) >> 16U);
 
-        handle->gain = gain;
-        err          = MLX90614_ERR_NONE;
+        handle->priv.gain = gain;
+        err               = MLX90614_ERR_NONE;
     }
 
     return err;
@@ -237,7 +237,7 @@ mlx90614_err_t mlx90614_set_address(mlx90614_t *handle, uint8_t address)
     /* Runs once. A check that fails breaks out to the one return at the end. */
     do
     {
-        if ((handle->hi2c == NULL) || !mlx90614_is_address(address))
+        if ((handle->priv.hi2c == NULL) || !mlx90614_is_address(address))
         {
             break;
         }
@@ -300,12 +300,12 @@ static mlx90614_err_t mlx90614_measure(mlx90614_t *handle, bool dual)
     uint16_t       raw     = 0U;
     uint16_t       raw2    = 0U;
     int32_t        object  = 0;
-    int32_t        object2 = handle->object2;
+    int32_t        object2 = handle->data.object2;
 
     /* Runs once. A check that fails breaks out to the one return at the end. */
     do
     {
-        if (handle->hi2c == NULL)
+        if (handle->priv.hi2c == NULL)
         {
             break;
         }
@@ -343,9 +343,9 @@ static mlx90614_err_t mlx90614_measure(mlx90614_t *handle, bool dual)
             }
         }
 
-        handle->ambient = mlx90614_celsius(ambient);
-        handle->object  = object;
-        handle->object2 = object2;
+        handle->data.ambient = mlx90614_celsius(ambient);
+        handle->data.object  = object;
+        handle->data.object2 = object2;
     }
     while (false);
 
@@ -367,12 +367,12 @@ static mlx90614_err_t mlx90614_get(const mlx90614_t *handle, uint8_t command, ui
     uint8_t        frame[6];
 
     /* The check byte counts all that goes over the bus, so the addresses too. */
-    frame[0] = handle->address;
+    frame[0] = handle->priv.address;
     frame[1] = command;
-    frame[2] = handle->address | MLX90614_ADDRESS_READ;
+    frame[2] = handle->priv.address | MLX90614_ADDRESS_READ;
 
-    if (HAL_I2C_Mem_Read(handle->hi2c, handle->address, command, I2C_MEMADD_SIZE_8BIT, &frame[3],
-                         3U, MLX90614_I2C_TIMEOUT_MS) == HAL_OK)
+    if (HAL_I2C_Mem_Read(handle->priv.hi2c, handle->priv.address, command, I2C_MEMADD_SIZE_8BIT,
+                         &frame[3], 3U, MLX90614_I2C_TIMEOUT_MS) == HAL_OK)
     {
         if (mlx90614_crc(frame, 5U) == frame[5])
         {
@@ -426,14 +426,14 @@ static mlx90614_err_t mlx90614_store(const mlx90614_t *handle, uint8_t command, 
     uint32_t       start;
     uint8_t        frame[5];
 
-    frame[0] = handle->address;
+    frame[0] = handle->priv.address;
     frame[1] = command;
     frame[2] = (uint8_t)word;
     frame[3] = (uint8_t)(word >> 8U);
     frame[4] = mlx90614_crc(frame, 4U);
 
-    if (HAL_I2C_Mem_Write(handle->hi2c, handle->address, command, I2C_MEMADD_SIZE_8BIT, &frame[2],
-                          3U, MLX90614_I2C_TIMEOUT_MS) == HAL_OK)
+    if (HAL_I2C_Mem_Write(handle->priv.hi2c, handle->priv.address, command, I2C_MEMADD_SIZE_8BIT,
+                          &frame[2], 3U, MLX90614_I2C_TIMEOUT_MS) == HAL_OK)
     {
         start = HAL_GetTick();
         while ((HAL_GetTick() - start) <= MLX90614_EEPROM_MS)
@@ -475,12 +475,12 @@ static mlx90614_err_t mlx90614_correct(const mlx90614_t *handle, uint16_t ambien
        has 60, and with a gain of 10 at most the product stays below 2^64. */
     if (raw >= ambient)
     {
-        change  = ((raw4 - ambient4) >> 16U) * handle->gain;
+        change  = ((raw4 - ambient4) >> 16U) * handle->priv.gain;
         object4 = ambient4 + change;
     }
     else
     {
-        change = ((ambient4 - raw4) >> 16U) * handle->gain;
+        change = ((ambient4 - raw4) >> 16U) * handle->priv.gain;
 
         /* It would have to be colder than absolute zero. */
         if (change < ambient4)
